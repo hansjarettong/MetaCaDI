@@ -13,40 +13,44 @@ Official implementation of **MetaCaDI**, presented at the **42nd Conference on U
 
 Here is an overview of the key files and directories in this repository:
 
-```
+```text
 .
-├── store/                          # Contains pre-generated datasets for convenience.
+├── generate_data.py                       # Main script to generate synthetic and SERGIO datasets.
+├── replace_with_gp.py                     # Script to generate GP-based SCM data.
+├── replace_with_linear_gaussian.py        # Script to generate Linear Gaussian data.
+├── utils.py                               # Utility functions used across scripts.
+├── metrics.py                             # Scripts for calculating evaluation metrics.
 │
-├── generate_data.py                # Script to generate all synthetic and SERGIO datasets.
-├── utils.py                        # Utility functions used across scripts.
-├── metrics.py                      # Scripts for calculating evaluation metrics.
+├── # --- MetaCaDI (Our Model & MAML Variants) ---
+├── metacadi_base.py                       # MetaCaDI-Analytical (our proposed model).
+├── metacadi_intv_maml.py                  # Variant: MetaCaDI-I-MAML.
+├── metacadi_full_maml.py                  # Variant: MetaCaDI-IO-MAML.
+├── metacadi_complete_maml.py              # Variant: MetaCaDI-Full-MAML.
+├── run_metacadi_experiments.py            # Main script to run hyperparameter search for MetaCaDI models.
+├── train_single_trial_metacadi.py         # Worker script for a single trial of MetaCaDI.
 │
-├── # --- MetaCaDI (Our Model & Ablations) ---
-├── metacadi_base.py                # MetaCaDI-Analytical (our proposed model).
-├── metacadi_intv_maml.py           # Ablation: MetaCaDI-I-MAML.
-├── metacadi_full_maml.py           # Ablation: MetaCaDI-IO-MAML
-├── run_metacadi_experiments.py     # Main script to run hyperparameter search for MetaCaDI models.
-├── train_single_trial_metacadi.py  # Worker script called by run_metacadi_experiments.py for a single trial.
+├── # --- Structural Ablations ---
+├── metacadi_ablations.py                  # Definitions for structural ablations (1A-C, 2A-C).
+├── run_ablation_study.py                  # Script to run the structural ablation study.
+├── train_ablation.py                      # Worker script for ablation training.
 │
-├── # --- Baseline Models & Evaluation ---
-├── run_baseline_experiments.py     # Main script to run all baselines (DCDI, IGSP, JCI-PC).
-├── get_results_bacadi.py           # Script to run and evaluate the BaCaDI baseline.
+├── # --- Scalability Experiments ---
+├── run_scalability_experiment.py          # Script to run scalability tests across different graph sizes.
 │
-├── baseline_dcdi.py                # DCDI-G baseline script.
-├── evaluate_dcdi.py                # Evaluation script for DCDI-G results.
+├── # --- Baseline Models & Evaluation (Single-Task Protocol) ---
+├── run_baseline_experiments_single_task.py # Main script to run DCDI, IGSP, and JCI-PC baselines.
+├── baseline_dcdi.py / evaluate_dcdi_single_task.py     # DCDI-G baseline & evaluation.
+├── baseline_igsp.py / evaluate_igsp_single_task.py     # UT-IGSP baseline & evaluation.
+├── baseline_jcipc.py / evaluate_jcipc_single_task.py   # JCI-PC baseline & evaluation.
 │
-├── baseline_igsp.py                # UT-IGSP baseline script.
-├── evaluate_igsp.py                # Evaluation script for UT-IGSP results.
-│
-├── baseline_jcipc.py               # JCI-PC baseline script.
-└── evaluate_jcipc.py               # Evaluation script for JCI-PC results.
+├── # --- BaCaDI Sequential Baseline ---
+├── get_results_sequential.py              # Script to run the sequential BaCaDI baseline.
+└── bacadi_sequential_worker.py            # Worker script for sequential BaCaDI evaluation.
 ```
 
 ---
 
 ## Dependencies and Setup
-
-This project depends on **BaCaDI** and **Differentiable-DAG-Sampling**.
 
 ### 1. Differentiable-DAG-Sampling Setup
 
@@ -76,7 +80,7 @@ Clone the repository:
 git clone https://github.com/haeggee/bacadi.git
 ```
 
-Rename the `eval` directory inside the bacadi repository to `experiments`:
+Rename the `eval` directory inside the `bacadi` repository to `experiments`:
 
 ```bash
 mv bacadi/eval bacadi/experiments
@@ -97,7 +101,7 @@ conda activate metacadi
 # pip install ./jax_source_code/dist/jaxlib-0.1.70-cp38-none-manylinux2010_x86_64.whl
 ```
 
-Install dependencies:
+Install Python dependencies:
 
 ```bash
 pip install -e .
@@ -107,16 +111,17 @@ pip install ./gputil
 conda install -c conda-forge libstdcxx-ng
 ```
 
-Install R dependencies:
+Install R dependencies (required for JCI-PC):
 
 ```bash
 chmod +x ./install_R.sh
 sudo ./install_R.sh
+
 Rscript -e 'install.packages(c("energy", "kernlab", "RSpectra"), repos="https://cloud.r-project.org")'
 Rscript -e 'install.packages("https://cran.r-project.org/src/contrib/Archive/kpcalg/kpcalg_1.0.1.tar.gz", repos=NULL, type="source")'
 ```
 
-> ⚠️ Remember to modify the path in `bacadi/baselines/jci/pc.R` to point to your `pc_wrapper.R`
+⚠️ **Note:** Remember to modify the path in `bacadi/baselines/jci/pc.R` to point to your `pc_wrapper.R`.
 
 Return to the root:
 
@@ -126,123 +131,82 @@ cd ..
 
 ---
 
-## How to Run Models
+## How to Run the Code
 
-All commands should be run from the root of the `AAAI-Code-Appendix` directory.
+All commands should be run from the root of the project directory.
 
 ---
 
-### Step 0: Data Generation (Optional)
+### Step 0: Data Generation
 
-This step generates the synthetic and SERGIO datasets used for training and evaluation.
-
-If you use the pre-generated data in the `store/` directory, you can skip this step.
-
-Command:
+This step generates the synthetic (Linear Gaussian, GP) and SERGIO datasets.  
 
 ```bash
 conda activate metacadi
-python generate_data.py [ARGUMENTS]
+python generate_data.py --n_nodes 20 --num_envs 20 --n_sergio 20 --n_er_gp 20 --n_linear 20
 ```
-
-**Arguments:**
-
-| Argument        | Type   | Default     | Description |
-|-----------------|--------|-------------|-------------|
-| `--n_nodes`     | int    | 20          | Number of nodes in the generated graphs. |
-| `--query_size`  | int    | 10          | Support size for the meta-learning generation tasks. |
-| `--num_envs`    | int    | 20          | Total number of environments to generate (1 observational + N-1 interventional). |
-| `--n_sergio`    | int    | 20          | Number of SERGIO datasets to generate. |
-| `--n_sf_gp`     | int    | 0           | Number of Scale-Free (SF) GP-based datasets to generate. |
-| `--n_er_gp`     | int    | 20          | Number of Erdős-Rényi (ER) GP-based datasets to generate. |
-| `--difficulty`  | str    | asymmetric  | For GP data, affects function complexity and noise. Choices: `easy`, `medium`, `hard`, `asymmetric`. |
-| `--seed_offset` | int    | 0           | Seed offset for generation, allowing for creating different datasets. |
-| `--clear_store` | flag   | -           | If set, deletes the contents of the `./store` directory before running. |
 
 ---
 
-### Step 1: Run MetaCaDI and Ablations
+### Step 1: Run MetaCaDI and MAML Variants
 
 This script runs the hyperparameter search for our proposed models in parallel across available GPUs.
 
-Command:
-
 ```bash
 conda activate metacadi
-python run_metacadi_experiments.py --model_type <model_name> [ARGUMENTS]
-```
-
-**Example:**
-
-```bash
-# Run 100 trials for the full MAML model on all datasets, using 8 workers
+# Example: Run 100 trials for the full MAML model on all datasets using 8 workers
 python run_metacadi_experiments.py --model_type full_maml --num_trials 100 --max_workers 8
 ```
 
-**Arguments:**
-
-| Argument         | Type   | Default            | Description |
-|------------------|--------|--------------------|-------------|
-| `--model_type`   | str    | *Required*         | Model to run. Choices: `base`, `intv_maml`, `full_maml`, `all`, or a `+`-separated list (e.g., `base+full_maml`). |
-| `--num_trials`   | int    | 200                | Number of random hyperparameter trials to run per dataset, per model. |
-| `--dataset_dir`  | str    | `store/`           | Directory containing the `.pk` dataset files. |
-| `--results_dir`  | str    | `results/parallel_search/` | Parent directory to save all experiment results. |
-| `--max_workers`  | int    | 90                 | Max number of parallel processes (and GPUs) to use. |
-| `--timeout`      | int    | 3600               | Timeout in seconds for a single training job. |
-| `--skip_sid`     | flag   | -                  | If set, skips SID/SHD metric calculations during evaluation. |
+**Note:** Include the `--linear_gaussian` flag if you are evaluating on Linear Gaussian datasets to enable I-CPDAG metrics.
 
 ---
 
 ### Step 2: Run Baseline Experiments (DCDI, IGSP, JCI-PC)
 
-This script runs the baseline models on all datasets found in the data directory.
-
-Command:
+This script runs the baseline models on all datasets found in the data directory using the strictly harder single-task protocol.
 
 ```bash
 conda activate metacadi
-python run_baseline_experiments.py [ARGUMENTS]
+# Example: Run IGSP and JCI-PC using 16 workers
+python run_baseline_experiments_single_task.py --baselines igsp jcipc --workers 16
 ```
-
-**Example:**
-
-```bash
-# Run only the igsp and jcipc baselines using 16 parallel workers
-python run_baseline_experiments.py --baselines igsp jcipc --workers 16
-```
-
-**Arguments:**
-
-| Argument         | Type   | Default   | Description |
-|------------------|--------|-----------|-------------|
-| `--baselines`    | list   | igsp jcipc dcdi | List of baselines to run. Choices: `dcdi`, `igsp`, `jcipc`. |
-| `--data-dir`     | str    | store     | Directory containing the `.pk` dataset files. |
-| `--results-dir`  | str    | results   | Directory to save the output CSV files. |
-| `--workers`      | int    | 40        | Number of parallel processes to use. |
-| `--no-gpu`       | flag   | -         | If set, disables GPU usage for DCDI. |
 
 ---
 
-### Step 3: Run BaCaDI Baseline
+### Step 3: Run BaCaDI Sequential Baseline
 
-Command:
+Evaluate the BaCaDI model using a sequential adaptation process.
 
 ```bash
 conda activate metacadi
-python get_results_bacadi.py [ARGUMENTS]
+# Use --config fast for a quick functionality test, or omit for a full run
+python get_results_sequential.py --config default
 ```
 
-**Example:**
+---
+
+### Step 4: Run Structural Ablation Studies
+
+This evaluates the architectural ablations (1A-C, 2A-C) based on the best configurations found during the main MetaCaDI runs.  
+**Note:** Step 1 must be completed first.
 
 ```bash
-# Run BaCaDI using the fast configuration for a quick test
-python get_results_bacadi.py --config fast
+conda activate metacadi
+python run_ablation_study.py --max_workers 4 
 ```
 
-**Arguments:**
+---
 
-| Argument      | Type   | Default | Description |
-|---------------|--------|---------|-------------|
-| `--config`    | str    | default | Configuration to use. `default` for full run, `fast` for quick test. |
+### Step 5: Run Scalability Experiments
+
+Tests MetaCaDI performance across varying graph sizes.  
+You must generate the scaled data first, then run the experiment.
+
+```bash
+conda activate metacadi
+python run_scalability_experiment.py --generate_only
+python run_scalability_experiment.py --run_d 30
+```
 
 ---
