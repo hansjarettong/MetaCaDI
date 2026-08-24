@@ -210,3 +210,6 @@ python run_scalability_experiment.py --run_d 30
 ```
 
 ---
+
+# Licence 
+This repository is licensed under NTT License. See "NTTSoftwareLicenseAgreement.txt" for details.
