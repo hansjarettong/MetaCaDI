@@ -1,7 +1,11 @@
-# MetaCaDI: A Meta-Learning Framework for Scalable Causal Discovery with Unknown Interventions
+# MetaCaDI: A Meta-Learning Framework for Causal Discovery from Multiple Environments with Unknown Interventions
 
-This repository contains the official implementation for the paper  
-**"MetaCaDI: A Meta-Learning Framework for Scalable Causal Discovery with Unknown Interventions"**.
+[![Paper](https://img.shields.io/badge/PMLR-UAI_2026-blue.svg)](https://proceedings.mlr.press/v337/ong26a.html)
+
+Official implementation of **MetaCaDI**, presented at the **42nd Conference on Uncertainty in Artificial Intelligence (UAI 2026)**.
+
+**Hans Jarett Ong**¹ · **Yoichi Chikahara**² · **Tomoharu Iwata**²  
+¹ *Nara Institute of Science and Technology (NAIST)* · ² *NTT Communication Science Laboratories*
 
 ---
 
@@ -19,8 +23,8 @@ Here is an overview of the key files and directories in this repository:
 │
 ├── # --- MetaCaDI (Our Model & Ablations) ---
 ├── metacadi_base.py                # MetaCaDI-Analytical (our proposed model).
-├── metacadi_intv_maml.py           # Ablation: MetaCaDI-Intv-MAML.
-├── metacadi_full_maml.py           # Ablation: MetaCaDI-Full-MAML
+├── metacadi_intv_maml.py           # Ablation: MetaCaDI-I-MAML.
+├── metacadi_full_maml.py           # Ablation: MetaCaDI-IO-MAML
 ├── run_metacadi_experiments.py     # Main script to run hyperparameter search for MetaCaDI models.
 ├── train_single_trial_metacadi.py  # Worker script called by run_metacadi_experiments.py for a single trial.
 │
